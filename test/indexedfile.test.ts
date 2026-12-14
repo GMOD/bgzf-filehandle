@@ -5,8 +5,14 @@ import { expect, test } from 'vitest'
 
 import { BgzfFilehandle } from '../src/index.ts'
 
-async function testRead(basename: string, length: number, position: number) {
+async function testRead(
+  basename: string,
+  length: number,
+  position: number,
+  blockConcurrency?: number,
+) {
   const f = new BgzfFilehandle({
+    blockConcurrency,
     filehandle: new LocalFile(require.resolve(`./data/${basename}.gz`)),
     gziFilehandle: new LocalFile(require.resolve(`./data/${basename}.gz.gzi`)),
   })
@@ -18,6 +24,25 @@ async function testRead(basename: string, length: number, position: number) {
   expect(buf.length).toEqual(buf2.length)
   expect([...buf]).toEqual([...buf2])
 }
+
+test.each([0, -1, NaN])(
+  'rejects invalid block concurrency %s',
+  blockConcurrency => {
+    const filehandle = new LocalFile(
+      require.resolve('./data/gff3_with_syncs.gff3.gz'),
+    )
+    const gziFilehandle = new LocalFile(
+      require.resolve('./data/gff3_with_syncs.gff3.gz.gzi'),
+    )
+    expect(
+      () => new BgzfFilehandle({ filehandle, gziFilehandle, blockConcurrency }),
+    ).toThrow(RangeError)
+  },
+)
+
+test('can read with a block concurrency of one', async () => {
+  await testRead('gff3_with_syncs.gff3', 10, 0, 1)
+})
 
 test('can read gff3_with_syncs.gff3.gz 1', async () => {
   await testRead('gff3_with_syncs.gff3', 10, 0)

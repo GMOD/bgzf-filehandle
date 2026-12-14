@@ -106,6 +106,11 @@ export default class BgzFilehandle {
     gziFilehandle: GenericFilehandle
     blockConcurrency?: number
   }) {
+    if (!(blockConcurrency >= 1)) {
+      throw new RangeError(
+        `blockConcurrency must be at least 1, got ${blockConcurrency}`,
+      )
+    }
     this.filehandle = filehandle
     this.gzi = new GziIndex({
       filehandle: gziFilehandle,
