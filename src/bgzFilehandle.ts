@@ -106,6 +106,9 @@ export default class BgzFilehandle {
     gziFilehandle: GenericFilehandle
     blockConcurrency?: number
   }) {
+    if (!Number.isSafeInteger(blockConcurrency) || blockConcurrency < 1) {
+      throw new RangeError('blockConcurrency must be a positive safe integer')
+    }
     this.filehandle = filehandle
     this.gzi = new GziIndex({
       filehandle: gziFilehandle,

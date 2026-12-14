@@ -179,9 +179,9 @@ The rest of the read path works as follows:
   enormous read streams through in pieces. `unzip` keeps the wasm heap itself
   under `MAX_INFLATE_BYTES` per call.
 - **`blockConcurrency` (default 10) caps how many batch requests are in
-  flight**; it limits requests, not threads. Neither it nor the 32MB batch size
-  rests on a benchmark, so treat them as defaults to tune from rather than an
-  optimum.
+  flight**. Use a positive safe integer. It limits requests, not threads.
+  Neither it nor the 32MB batch size rests on a benchmark, so treat them as
+  defaults to tune from rather than an optimum.
 - **The last batch over-reads by one maximum-size block.** A `.gzi` records
   where each block starts, not how long it is, so a reader can bound the end of
   the final block but never know it. Reading `MAX_BGZF_BLOCK_SIZE` bytes past
