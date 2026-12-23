@@ -65,6 +65,10 @@ the input on and no uncompressed size to preallocate from, so it meets neither
 of libdeflate's requirements. `unzip` decodes plain gzip with
 `DecompressionStream` where the host has one, and with pako where it does not.
 
+**Rejected: `simd128`, a 64-bit bit buffer, and a port of Rattle's decoder.**
+The first gave no speedup, and the gains from the other two depended on the CPU
+([ADR 0003](../agent-docs/architecture-decision-records/0003-keep-stock-libdeflate.md)).
+
 ## Why not `DecompressionStream` for everything?
 
 We use `DecompressionStream` on the plain gzip path only. On BGZF it runs at
