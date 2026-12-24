@@ -1,6 +1,8 @@
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
+import { gzipSync } from 'node:zlib'
 
-import { LocalFile } from 'generic-filehandle2'
+import { BlobFile, LocalFile } from 'generic-filehandle2'
 import { expect, test } from 'vitest'
 
 import { BgzfFilehandle } from '../src/index.ts'
@@ -43,6 +45,31 @@ test.each([0, -1, NaN])(
 test('can read with a block concurrency of one', async () => {
   await testRead('gff3_with_syncs.gff3', 10, 0, 1)
 })
+
+// The read of the last indexed block runs on into whatever follows it: here a
+// plain gzip member, whole or cut by the end of the read
+test.each([
+  ['smaller', 10],
+  ['larger', 100_000],
+])(
+  'reads only the indexed blocks before a plain member %s than the over-read',
+  async (_, memberLength) => {
+    const data = (name: string) =>
+      fs.readFileSync(require.resolve(`./data/${name}`))
+    const truth = data('T_ko.2bit')
+    const f = new BgzfFilehandle({
+      filehandle: new BlobFile(
+        new Blob([data('T_ko.2bit.gz'), gzipSync(randomBytes(memberLength))]),
+      ),
+      gziFilehandle: new BlobFile(new Blob([data('T_ko.2bit.gz.gzi')])),
+    })
+    const tail = truth.subarray(-100)
+    for (const length of [100, 200]) {
+      const out = await f.read(length, truth.length - 100)
+      expect(Buffer.from(out).equals(tail), `length ${length}`).toBe(true)
+    }
+  },
+)
 
 test('can read gff3_with_syncs.gff3.gz 1', async () => {
   await testRead('gff3_with_syncs.gff3', 10, 0)

@@ -42,18 +42,33 @@ function hasGzipHeader(data: Uint8Array) {
   return data[0] === 0x1f && data[1] === 0x8b
 }
 
-// Mirrors the header check in the wasm `parse_block`: gzip magic, deflate
+// The header bytes the wasm `parse_block` checks after the gzip magic: deflate
 // method, FEXTRA flag, XLEN=6 and the 'BC' extra-subfield id. Checked here so
 // non-bgzf input never reaches wasm — see the comment in unzip().
+const BGZF_HEADER_BYTES = [
+  [2, 8],
+  [3, 4],
+  [10, 6],
+  [12, 0x42],
+  [13, 0x43],
+] as const
+
 function hasBgzfHeader(data: Uint8Array) {
   return (
     data.length >= BGZF_MIN_BLOCK_SIZE &&
     hasGzipHeader(data) &&
-    data[2] === 8 &&
-    data[3] === 4 &&
-    data[10] === 6 &&
-    data[12] === 0x42 &&
-    data[13] === 0x43
+    BGZF_HEADER_BYTES.every(([i, byte]) => data[i] === byte)
+  )
+}
+
+/**
+ * Whether `data` opens a gzip member that is not a BGZF block. False when the
+ * header is cut too short to tell.
+ */
+function opensPlainGzipMember(data: Uint8Array) {
+  return (
+    hasGzipHeader(data) &&
+    BGZF_HEADER_BYTES.some(([i, byte]) => i < data.length && data[i] !== byte)
   )
 }
 
@@ -67,6 +82,15 @@ function errorMessage(error: unknown) {
  * do not open another are ignored, as gunzip ignores trailing garbage.
  */
 function ungzipMembers(inputData: Uint8Array) {
+  const { members, error } = decodeMembers(inputData)
+  if (error) {
+    throw error
+  }
+  return members.length === 1 ? members[0]! : concatUint8Array(members)
+}
+
+/** The members up to the first that does not decode, and why it did not. */
+function decodeMembers(inputData: Uint8Array) {
   const members: Uint8Array[] = []
   let offset = 0
   while (
@@ -78,17 +102,22 @@ function ungzipMembers(inputData: Uint8Array) {
     // Without it, `ended` stays false until pako reads and checks the trailer
     inflator.push(inputData.subarray(offset), false)
     if (inflator.err) {
-      throw new Error(
-        `problem decompressing gzip: ${inflator.msg || `zlib error ${inflator.err}`}`,
-      )
+      const reason = inflator.msg || `zlib error ${inflator.err}`
+      return {
+        members,
+        error: new Error(`problem decompressing gzip: ${reason}`),
+      }
     }
     if (!inflator.ended) {
-      throw new Error('problem decompressing gzip: unexpected end of file')
+      return {
+        members,
+        error: new Error('problem decompressing gzip: unexpected end of file'),
+      }
     }
     members.push(inflator.result as Uint8Array)
     offset += inflator.strm!.next_in
   }
-  return members.length === 1 ? members[0]! : concatUint8Array(members)
+  return { members }
 }
 
 // DecompressionStream rejects a second member, so a file with several takes
@@ -117,6 +146,15 @@ function wrapGzipHeaderError(error: unknown) {
   return error
 }
 
+/**
+ * Decompress a BGZF or plain gzip buffer, plain members after BGZF blocks
+ * included.
+ *
+ * Readers pass a prefix of a file, so past the first BGZF block, a block cut
+ * short ends the output without an error, and so does a plain member that is
+ * cut short or does not decode. Input that opens on a plain gzip member has to
+ * be whole.
+ */
 // The return type is annotated rather than inferred. `decompressAll` comes from
 // the inlined wasm bundle, which is untyped JS, so inference makes this
 // `Promise<any>` — and that `any` is published in the .d.ts and flows straight
@@ -142,9 +180,15 @@ export async function unzip(inputData: Uint8Array): Promise<Uint8Array> {
   }
   const blocks = scanBgzfBlocks(inputData, 0, Infinity)
   try {
-    return inflateFootprint(blocks) > MAX_INFLATE_BYTES
-      ? await inflateInRuns(inputData, blocks)
-      : await decompressAll(scannedInput(inputData, blocks))
+    const bgzf = scannedInput(inputData, blocks)
+    const inflated =
+      inflateFootprint(blocks) > MAX_INFLATE_BYTES
+        ? await inflateInRuns(inputData, blocks)
+        : await decompressAll(bgzf)
+    const rest = inputData.subarray(bgzf.length)
+    return opensPlainGzipMember(rest)
+      ? concatUint8Array([inflated, ...decodeMembers(rest).members])
+      : inflated
   } catch (error) {
     // A valid-looking header that wasm still rejects means the first block is
     // truncated; the generic gzip path gives a better error for that.

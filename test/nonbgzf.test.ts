@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -53,6 +53,74 @@ test('decodes every member of a multi-member gzip', async () => {
     Buffer.concat(parts.map(p => gzipSync(Buffer.from(p)))),
   )
   expect(new TextDecoder().decode(await unzip(gz))).toBe(parts.join(''))
+})
+
+// `cat a.vcf.gz b.gz` where only the first came from bgzip. Both sides of the
+// inflate cap, since each takes its own path through wasm
+test.each([
+  ['one wasm call', './data/bgzip-1.txt.gz'],
+  ['several wasm calls', './data/shortreads_300x.bam'],
+])('decodes a plain gzip member after BGZF blocks, %s', async (_, file) => {
+  const bgzf = readFileSync(require.resolve(file))
+  const gz = Buffer.concat([bgzf, gzipSync(Buffer.from('plain\n'))])
+  const out = Buffer.from(await unzip(new Uint8Array(gz)))
+  expect(out.equals(gunzipSync(gz))).toBe(true)
+})
+
+// a reader that wants a file's first bytes passes a prefix of the file, which
+// can end anywhere in a plain member
+describe('a plain member after BGZF blocks', () => {
+  const bgzf = readFileSync(require.resolve('./data/gff3_with_syncs.gff3.gz'))
+  const text = gunzipSync(bgzf).toString()
+  async function unzipAfterBgzf(...rest: Uint8Array[]) {
+    const out = await unzip(new Uint8Array(Buffer.concat([bgzf, ...rest])))
+    return new TextDecoder().decode(out)
+  }
+
+  test('is ignored when cut at any byte', async () => {
+    const plain = gzipSync(Buffer.from('plain\n'))
+    for (let n = 1; n < plain.length; n++) {
+      expect(await unzipAfterBgzf(plain.subarray(0, n)), `${n}`).toBe(text)
+    }
+    expect(await unzipAfterBgzf(plain)).toBe(`${text}plain\n`)
+  })
+
+  test('is ignored when it only looks like gzip', async () => {
+    const noise = Buffer.alloc(100, 7)
+    noise.set([0x1f, 0x8b])
+    expect(await unzipAfterBgzf(noise)).toBe(text)
+  })
+
+  test('keeps the whole members before a cut one', async () => {
+    const plain = gzipSync(Buffer.from('plain\n'))
+    expect(await unzipAfterBgzf(plain, plain.subarray(0, 15))).toBe(
+      `${text}plain\n`,
+    )
+  })
+
+  // the same flags byte as a BGZF block, with another subfield than BC
+  test('is decoded when its header has a foreign extra field', async () => {
+    const plain = gzipSync(Buffer.from('plain\n'))
+    const extra = Buffer.concat([
+      plain.subarray(0, 3),
+      Buffer.from([4]),
+      plain.subarray(4, 10),
+      Buffer.from([6, 0, 0x41, 0x42, 2, 0, 1, 2]),
+      plain.subarray(10),
+    ])
+    expect(gunzipSync(extra).toString()).toBe('plain\n')
+    expect(await unzipAfterBgzf(extra)).toBe(`${text}plain\n`)
+  })
+})
+
+test('BGZF cut inside a later block still gives the blocks before it', async () => {
+  const bgzf = readFileSync(require.resolve('./data/bgzip-1.txt.gz'))
+  const firstBlock = bgzf.readUInt16LE(16) + 1
+  const whole = await unzip(new Uint8Array(bgzf.subarray(0, firstBlock)))
+  for (const extra of [1, 2, 4, 20, 100]) {
+    const cut = new Uint8Array(bgzf.subarray(0, firstBlock + extra))
+    expect(await unzip(cut)).toEqual(whole)
+  }
 })
 
 test('ignores trailing bytes that open no further member', async () => {
