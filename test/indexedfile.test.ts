@@ -46,6 +46,38 @@ test('can read with a block concurrency of one', async () => {
   await testRead('gff3_with_syncs.gff3', 10, 0, 1)
 })
 
+test('a task started as another finishes stays within the concurrency', async () => {
+  const { limit } = new BgzfFilehandle({
+    filehandle: new LocalFile(
+      require.resolve('./data/gff3_with_syncs.gff3.gz'),
+    ),
+    gziFilehandle: new LocalFile(
+      require.resolve('./data/gff3_with_syncs.gff3.gz.gzi'),
+    ),
+    blockConcurrency: 1,
+  })
+  let active = 0
+  let maxActive = 0
+  const task = async () => {
+    active++
+    maxActive = Math.max(maxActive, active)
+    await new Promise(resolve => {
+      setTimeout(resolve, 1)
+    })
+    active--
+  }
+  let finish!: () => void
+  const running = new Promise<void>(resolve => {
+    finish = resolve
+  })
+  const first = limit(() => running)
+  const queued = limit(task)
+  const late = running.then(() => limit(task))
+  finish()
+  await Promise.all([first, queued, late])
+  expect(maxActive).toBe(1)
+})
+
 // The read of the last indexed block runs on into whatever follows it: here a
 // plain gzip member, whole or cut by the end of the read
 test.each([

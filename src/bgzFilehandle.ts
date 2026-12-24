@@ -21,21 +21,25 @@ const MAX_BATCH_UNCOMPRESSED_SIZE = 32 * 1024 * 1024
 function createLimit(concurrency: number) {
   let active = 0
   const queue: (() => void)[] = []
-  const next = () => {
-    active--
-    queue.shift()?.()
-  }
   return async <T>(task: () => Promise<T> | T): Promise<T> => {
     if (active >= concurrency) {
       await new Promise<void>(resolve => {
         queue.push(resolve)
       })
+    } else {
+      active++
     }
-    active++
     try {
       return await task()
     } finally {
-      next()
+      // Hand the slot over without freeing it: a queued task resumes a
+      // microtask later, and a new call in between would take the slot too
+      const next = queue.shift()
+      if (next) {
+        next()
+      } else {
+        active--
+      }
     }
   }
 }
