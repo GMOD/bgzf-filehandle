@@ -47,8 +47,8 @@ publish job needs `id-token: write`; trusted publishing attaches provenance
 without a `--provenance` flag.
 
 Trusted publishing is already configured for this repo. To set up a new package:
-`npm trust github <pkg> --file publish.yml --repo GMOD/<repo>` (requires
-npm >=11.10.0 and 2FA).
+`npm trust github <pkg> --file publish.yml --repo GMOD/<repo> --allow-publish`
+(requires npm >=11.15.0 and 2FA).
 
 Once npm publish succeeds, the `release` job creates the GitHub release for the
 tag. `scripts/release-notes.sh` extracts the notes from that version's
