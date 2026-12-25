@@ -1,7 +1,5 @@
-import { scanBgzfBlocks } from './bgzfBlockScan.ts'
 import { MAX_BGZF_BLOCK_SIZE } from './constants.ts'
 import GziIndex from './gziIndex.ts'
-import { scannedInput } from './inflateBlocks.ts'
 import { unzip } from './unzip.ts'
 import { concatUint8Array } from './util.ts'
 
@@ -144,13 +142,8 @@ export default class BgzFilehandle {
             batch.compressedEnd - batch.compressedStart,
             batch.compressedStart,
           )
-          // the over-read past the last block can take in a plain gzip
-          // member, which the index does not cover and unzip would decode
-          const blocks = scanBgzfBlocks(buffer, 0, Infinity)
           return sliceBatch(
-            await unzip(
-              blocks.length > 0 ? scannedInput(buffer, blocks) : buffer,
-            ),
+            await unzip(buffer),
             batch.uncompressedStart,
             position,
             readEnd,
