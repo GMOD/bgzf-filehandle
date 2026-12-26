@@ -1,3 +1,24 @@
+## [6.8.6](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.5...v6.8.6) (2026-12-26)
+
+### Bug Fixes
+
+- Reject a blockConcurrency below 1 at construction ([3658de0](https://github.com/GMOD/bgzf-filehandle/commit/3658de03e4ee5345b637e17450c25d404eafb081))
+- Decode plain gzip members that follow BGZF blocks ([a6a51d4](https://github.com/GMOD/bgzf-filehandle/commit/a6a51d4161df52b78a5876efa561e5d531627d23))
+- Keep BgzfFilehandle within its blockConcurrency ([fbdc616](https://github.com/GMOD/bgzf-filehandle/commit/fbdc61656983bb42698513c32c5b28d584e580e9))
+
+### Documentation
+
+- Record why we keep stock libdeflate without SIMD ([5cb2ffe](https://github.com/GMOD/bgzf-filehandle/commit/5cb2ffe06e34838434890f12c0e6d084c240e886))
+- Npm trust needs --allow-publish and npm 11.15 ([1725cba](https://github.com/GMOD/bgzf-filehandle/commit/1725cba9b89b2074f124113e4d089930c5b4aa20))
+
+### Other Changes
+
+- Delete CLAUDE.md files whose content the tree already shows ([14ef129](https://github.com/GMOD/bgzf-filehandle/commit/14ef129d7da038e947b6ba666affc2cc257d49ed))
+
+### Reverts
+
+- Unzip stops at a plain gzip member after BGZF blocks ([54b586e](https://github.com/GMOD/bgzf-filehandle/commit/54b586e6348fe71a1afb466dff12aec23f50c80c))
+
 ## [6.8.5](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.4...v6.8.5) (2026-11-15)
 
 ### Bug Fixes
