@@ -25,11 +25,12 @@ function assembleResult(decompressedBlocks, blockInfos, minv, maxv) {
     }
     dpos += block.length - start
     if (isLast) {
-      cpositions.push(info.filePosition + info.compressedSize)
-      dpositions.push(dpos)
       break
     }
   }
+  const last = blockInfos[cpositions.length - 1]
+  cpositions.push(last.filePosition + last.compressedSize)
+  dpositions.push(dpos)
   return { buffer: concatUint8Array(slices), cpositions, dpositions }
 }
 

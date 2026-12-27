@@ -68,8 +68,8 @@ const { buffer, cpositions, dpositions } = await unzipChunkSlice(
 )
 ```
 
-`cpositions` and `dpositions` hold block boundaries, for building feature IDs
-that stay stable across chunks.
+`cpositions` and `dpositions` hold the start of each block and then the end of
+the last, for building feature IDs that stay stable across chunks.
 
 A third argument spreads the blocks across Web Workers, which makes a
 multi-megabyte chunk 1.1-2.0x faster

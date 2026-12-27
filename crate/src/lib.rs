@@ -214,11 +214,13 @@ pub fn decompress_chunk_slice(
                 dpos += isize.saturating_sub(start) as f64;
 
                 if is_last {
-                    cpositions.push(min_block_position + in_offset as f64);
-                    dpositions.push(dpos);
                     break;
                 }
             }
+            // Where the last block ends, whether or not it is the one at
+            // max_block_position: the input can stop short of that
+            cpositions.push(min_block_position + in_offset as f64);
+            dpositions.push(dpos);
             Ok::<_, &'static str>(())
         })
     })

@@ -194,8 +194,8 @@ test('minv.dataPosition beyond the block length does not wrap dpositions', async
     minv: { dataPosition: 65535, blockPosition: 0 },
     maxv: { dataPosition: 0, blockPosition: 500000 },
   })
-  expect([...cpositions]).toEqual([0, 528])
-  expect([...dpositions]).toEqual([65535, 65535])
+  expect([...cpositions]).toEqual([0, 528, 556])
+  expect([...dpositions]).toEqual([65535, 65535, 65535])
   for (const pos of dpositions) {
     expect(pos).toBeLessThan(2 ** 32)
   }

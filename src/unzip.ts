@@ -160,6 +160,8 @@ export async function unzip(inputData: Uint8Array): Promise<Uint8Array> {
  * offset in the file (`cpositions`) and its uncompressed offset within the
  * chunk (`dpositions`). Together they let a caller turn a byte offset in
  * `buffer` back into a virtual file offset — see @gmod/tabix and @gmod/bam.
+ * Both have one more entry than there are blocks: the end of the last one, even
+ * where the data stops before `maxv`, as it does in a file with no EOF block.
  *
  * Annotated rather than inferred, for the same reason as {@link unzip}: it is
  * derived from the untyped inlined-wasm bundle, and whatever tsc makes of that
@@ -175,8 +177,9 @@ export interface ChunkSlice {
  * Reassemble a chunk slice from independently decompressed blocks.
  *
  * Mirrors what `decompress_chunk_slice` does in wasm: trim the first block to
- * `minv.dataPosition` and the last to `maxv.dataPosition`, and record each
- * block's compressed offset and its uncompressed offset within the result.
+ * `minv.dataPosition` and the one at `maxv` to `maxv.dataPosition`, and record
+ * each block's compressed offset and its uncompressed offset within the result,
+ * then where the last block ends.
  */
 function trimBlocks(
   blocks: Uint8Array[],
@@ -188,6 +191,7 @@ function trimBlocks(
   const dpositions: number[] = []
   const slices: Uint8Array[] = []
   let dpos = minv.dataPosition
+  let end = minv.blockPosition
 
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i]!
@@ -198,20 +202,21 @@ function trimBlocks(
     dpositions.push(dpos)
 
     const start = i === 0 ? minv.dataPosition : 0
-    const end = isLast
+    const stop = isLast
       ? Math.min(maxv.dataPosition + 1, block.length)
       : block.length
-    if (start < end) {
-      slices.push(block.subarray(start, end))
+    if (start < stop) {
+      slices.push(block.subarray(start, stop))
     }
     dpos += Math.max(0, block.length - start)
 
+    end = info.filePosition + info.compressedSize
     if (isLast) {
-      cpositions.push(info.filePosition + info.compressedSize)
-      dpositions.push(dpos)
       break
     }
   }
+  cpositions.push(end)
+  dpositions.push(dpos)
 
   return {
     slices,

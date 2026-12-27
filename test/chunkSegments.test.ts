@@ -102,3 +102,32 @@ test('inflating on the calling thread while workers boot is one segment', async 
   const { segments } = await expectSameAsSlice(chunkOver(64, 50, 100), pool)
   expect(segments).toHaveLength(1)
 })
+
+// An index gives the last chunk of a file with no EOF block a maxv at the file's
+// size, where no block starts
+test('data that stops at maxv has the end of its last block in the positions', async () => {
+  installFakeWorker()
+  const pool = await createBgzfWorkerPool(2)
+  for (const count of [2, 30]) {
+    const chunk = {
+      minv: { blockPosition: 0, dataPosition: 50 },
+      maxv: {
+        blockPosition: blocks[count]!.filePosition,
+        dataPosition: 0,
+      },
+    }
+    const whole = await unzipChunkSlice(input, chunk)
+    const cut = input.subarray(0, chunk.maxv.blockPosition)
+    for (const result of [
+      await unzipChunkSlice(cut, chunk),
+      await unzipChunkSegments(cut, chunk),
+      await unzipChunkSegments(cut, chunk, pool),
+    ]) {
+      // `whole` goes on to the block at maxv and where that one ends
+      expect([...result.cpositions]).toEqual([...whole.cpositions].slice(0, -1))
+      expect([...result.dpositions]).toEqual([...whole.dpositions].slice(0, -1))
+      expect(result.cpositions).toHaveLength(count + 1)
+    }
+  }
+  pool.destroy()
+})
