@@ -253,11 +253,12 @@ const pool = await getSharedWorkerPool() // undefined if workers are unavailable
 
 There are three entry points:
 
-- **`getSharedWorkerPool(numWorkers?, idleTimeoutMs?)`** — one process-wide
-  pool, created on the first call and reused after that. It starts no workers
-  until a call reaches it, so holding one uses no threads. `numWorkers` defaults
-  to `Math.min(navigator.hardwareConcurrency, 4)`, and both arguments apply only
-  to the call that creates the pool.
+- **`getSharedWorkerPool(numWorkers?, idleTimeoutMs?)`** — one pool per JS
+  context (a page, or each worker), created on the first call and reused after
+  that. It starts no workers until a call reaches it, so holding one uses no
+  threads. `numWorkers` defaults to
+  `Math.min(navigator.hardwareConcurrency, 4)`, and both arguments apply only to
+  the call that creates the pool.
 - **`createBgzfWorkerPool(numWorkers?, workerUrl?, idleTimeoutMs?)`** — an
   unshared pool you own, for setting the worker count per pool or managing the
   lifecycle yourself. It resolves once its workers are up, and rejects if one
@@ -302,7 +303,8 @@ const { segments, cpositions, dpositions } = await unzipChunkSegments(
 ```
 
 - Joined, `segments` are exactly `unzipChunkSlice`'s `buffer`, and `cpositions`
-  and `dpositions` index into that joined form.
+  and `dpositions` are the same as its. Subtract `minv.dataPosition` from a
+  `dpositions` entry to get an offset in the joined form.
 - A pooled chunk is one segment per worker call: one per worker range, split
   further into runs of at most `MAX_INFLATE_BYTES`. Without a pool, below
   `POOL_MIN_DECOMPRESSED_BYTES`, or while the workers boot, it is one segment.

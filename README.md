@@ -3,25 +3,32 @@
 [![NPM version](https://img.shields.io/npm/v/@gmod/bgzf-filehandle.svg?style=flat-square)](https://npmjs.org/package/@gmod/bgzf-filehandle)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/GMOD/bgzf-filehandle/publish.yml?branch=main)](https://github.com/GMOD/bgzf-filehandle/actions/workflows/publish.yml)
 
-Reads [block-gzipped (BGZF)](http://www.htslib.org/doc/bgzip.html) files using
-uncompressed coordinates. [@gmod/bam](https://github.com/GMOD/bam-js),
+Reads and decompresses [BGZF](http://www.htslib.org/doc/bgzip.html) files, the
+block-gzipped format that `bgzip` writes and that BAM and tabix files use.
+[@gmod/bam](https://github.com/GMOD/bam-js),
 [@gmod/tabix](https://github.com/GMOD/tabix-js) and
-[@gmod/indexedfasta](https://github.com/GMOD/indexedfasta) build on it.
+[@gmod/indexedfasta](https://github.com/GMOD/indexedfasta-js) build on it.
 
-- **In:** a bgzip file and its `.gzi` index, or a chunk from a BAI/TBI index
-- **Out:** the decompressed bytes
-- Inflates with [libdeflate](https://github.com/ebiggers/libdeflate) compiled to
-  WebAssembly and inlined as base64, so there is no `.wasm` file to serve. On
-  this repo's fixtures it runs 2-3x faster than pako
-  ([benchmarks](docs/optimizations.md))
+| you have                            | use                                   |
+| ----------------------------------- | ------------------------------------- |
+| a bgzip file and its `.gzi` index   | [`BgzfFilehandle`](#bgzffilehandle)   |
+| a whole BGZF or gzip file in memory | [`unzip`](#unzip)                     |
+| a chunk from a BAM or tabix index   | [`unzipChunkSlice`](#unzipchunkslice) |
+
+It decompresses with [libdeflate](https://github.com/ebiggers/libdeflate),
+compiled to WebAssembly and inlined in the JavaScript, so there is no `.wasm`
+file to serve. On this repo's fixtures it runs 2-3x faster than pako
+([benchmarks](docs/optimizations.md)).
 
 ## Install
 
 ```sh
-npm install @gmod/bgzf-filehandle
+npm install @gmod/bgzf-filehandle generic-filehandle2
 ```
 
 ## BgzfFilehandle
+
+Reads a range of the decompressed data without decompressing the whole file:
 
 ```typescript
 import { BgzfFilehandle } from '@gmod/bgzf-filehandle'
@@ -35,9 +42,13 @@ const f = new BgzfFilehandle({
 const data = await f.read(300, 0) // length, position
 ```
 
-Create the index with `bgzip -i my_file`, or `bgzip -r my_file.gz` for an
-existing file. For a remote file, wrap it in
-[`@gmod/range-cache-filehandle`](https://github.com/GMOD/range-cache-filehandle).
+- Create the index with `bgzip -i my_file`, or `bgzip -r my_file.gz` for an
+  existing file.
+- For a remote file, pass a `RemoteFileWithRangeCache` from
+  [`@gmod/range-cache-filehandle`](https://github.com/GMOD/range-cache-filehandle)
+  for each filehandle.
+- `read(length, position)` is the only method. A `BgzfFilehandle` has no `stat`,
+  `readFile` or `close`, and `read` takes no `AbortSignal`.
 
 ## unzip
 
@@ -49,6 +60,11 @@ import { unzip } from '@gmod/bgzf-filehandle'
 const decompressed = await unzip(compressedData)
 ```
 
+On BGZF, `unzip` stops at the first block after the first that is incomplete or
+has an invalid header, and returns the data before it. A BGZF file that is cut
+short therefore gives partial data and no error, while a plain gzip file that is
+cut short throws.
+
 ## unzipChunkSlice
 
 Decompresses a chunk `{minv, maxv}` from a BAI or TBI index, where each end is a
@@ -57,7 +73,8 @@ virtual offset `{blockPosition, dataPosition}`:
 ```typescript
 import { MAX_BGZF_BLOCK_SIZE, unzipChunkSlice } from '@gmod/bgzf-filehandle'
 
-// read one max-size block past maxv, since nothing records that block's length
+// read one max-size block past maxv, since the index does not give that
+// block's length
 const compressedData = await filehandle.read(
   maxv.blockPosition + MAX_BGZF_BLOCK_SIZE - minv.blockPosition,
   minv.blockPosition,
@@ -68,8 +85,17 @@ const { buffer, cpositions, dpositions } = await unzipChunkSlice(
 )
 ```
 
-`cpositions` and `dpositions` hold the start of each block and then the end of
-the last, for building feature IDs that stay stable across chunks.
+- `buffer` runs from `minv` up to and including the byte at `maxv`.
+- `cpositions` has the file offset of each block, then the end of the last
+  block.
+- `dpositions` has the decompressed offset of each block, then the end of the
+  last block. The first is `minv.dataPosition`, so block `i` starts at
+  `dpositions[i] - minv.dataPosition` in `buffer`.
+
+The two arrays convert a position in `buffer` to a virtual offset, which gives a
+feature the same ID whichever chunk it was read from.
+
+### Decompressing in Web Workers
 
 A third argument spreads the blocks across Web Workers, which makes a
 multi-megabyte chunk 1.1-2.0x faster

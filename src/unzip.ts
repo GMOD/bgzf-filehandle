@@ -156,10 +156,11 @@ export async function unzip(inputData: Uint8Array): Promise<Uint8Array> {
 }
 
 /**
- * A decompressed BGZF chunk plus, per block it spans, that block's compressed
- * offset in the file (`cpositions`) and its uncompressed offset within the
- * chunk (`dpositions`). Together they let a caller turn a byte offset in
- * `buffer` back into a virtual file offset — see @gmod/tabix and @gmod/bam.
+ * A decompressed BGZF chunk, from `minv` through the byte at `maxv`. Per block
+ * it spans, `cpositions` has that block's compressed offset in the file, and
+ * `dpositions` its offset in `buffer` plus `minv.dataPosition`, so the first
+ * entry is `minv.dataPosition`. Together they let a caller turn a byte offset
+ * in `buffer` back into a virtual file offset — see @gmod/tabix and @gmod/bam.
  * Both have one more entry than there are blocks: the end of the last one, even
  * where the data stops before `maxv`, as it does in a file with no EOF block.
  *
@@ -245,8 +246,8 @@ function assembleChunkSliceResult(
 /**
  * A chunk slice whose bytes are split across several buffers, in order. Joined,
  * `segments` are exactly `ChunkSlice.buffer`, and `cpositions`/`dpositions`
- * index into that joined form. Each segment is a view, possibly at a nonzero
- * `byteOffset`, into a buffer that can be larger than the segment.
+ * are the same as {@link ChunkSlice}'s. Each segment is a view, possibly at a
+ * nonzero `byteOffset`, into a buffer that can be larger than the segment.
  */
 export interface ChunkSegments {
   segments: Uint8Array[]
