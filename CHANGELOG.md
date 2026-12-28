@@ -1,3 +1,14 @@
+## [6.8.8](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.7...v6.8.8) (2026-12-28)
+
+### Bug Fixes
+
+- BgzfFilehandle.read rejects a negative or NaN length or position ([97fb9a1](https://github.com/GMOD/bgzf-filehandle/commit/97fb9a186c842f318ecb9e0dfa6f2bff941839f0))
+
+### Documentation
+
+- Start from what the reader has, and correct what dpositions and a cut-short file give ([e3f2015](https://github.com/GMOD/bgzf-filehandle/commit/e3f201530fde07a3acf3bdb6daca8ee22f0b63b4))
+- Say what unzip leaves unchecked, and where dpositions count from ([65776cb](https://github.com/GMOD/bgzf-filehandle/commit/65776cb9a8a0419977edb4230560acc29072dbd4))
+
 ## [6.8.7](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.6...v6.8.7) (2026-12-28)
 
 ### Bug Fixes
