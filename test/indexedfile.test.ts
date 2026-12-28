@@ -17,8 +17,8 @@ async function testRead(
     gziFilehandle: new LocalFile(require.resolve(`./data/${basename}.gz.gzi`)),
   })
 
-  const buf2 = Buffer.allocUnsafe(length)
   const buf = await f.read(length, position)
+  const buf2 = Buffer.allocUnsafe(length)
   const fd = fs.openSync(require.resolve(`./data/${basename}`), 'r')
   fs.readSync(fd, buf2, 0, length, position)
   expect(buf.length).toEqual(buf2.length)
@@ -39,6 +39,17 @@ test.each([0, -1, NaN])(
     ).toThrow(RangeError)
   },
 )
+
+test.each([
+  [10, -5],
+  [-1, 0],
+  [10, NaN],
+  [NaN, 0],
+])('rejects read(%s, %s)', async (length, position) => {
+  await expect(
+    testRead('gff3_with_syncs.gff3', length, position),
+  ).rejects.toThrow('invalid length or position')
+})
 
 test('can read with a block concurrency of one', async () => {
   await testRead('gff3_with_syncs.gff3', 10, 0, 1)

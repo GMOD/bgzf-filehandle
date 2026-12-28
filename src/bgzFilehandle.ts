@@ -123,6 +123,12 @@ export default class BgzFilehandle {
   }
 
   async read(length: number, position: number) {
+    // false for NaN too, which a corrupt index gives
+    if (!(length >= 0 && position >= 0)) {
+      throw new TypeError(
+        `read() called with an invalid length or position (length=${length}, position=${position})`,
+      )
+    }
     const { compressed, uncompressed, nextCompressedPosition } =
       await this.gzi.getRelevantBlocksForRead(length, position)
     if (compressed.length === 0) {
