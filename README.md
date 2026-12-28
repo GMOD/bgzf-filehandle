@@ -60,10 +60,11 @@ import { unzip } from '@gmod/bgzf-filehandle'
 const decompressed = await unzip(compressedData)
 ```
 
-On BGZF, `unzip` stops at the first block after the first that is incomplete or
-has an invalid header, and returns the data before it. A BGZF file that is cut
-short therefore gives partial data and no error, while a plain gzip file that is
-cut short throws.
+`unzip` checks less on BGZF than on plain gzip:
+
+- A BGZF file cut short after its first block gives the data before the cut and
+  no error. Plain gzip that is cut short throws.
+- BGZF checksums are not verified.
 
 ## unzipChunkSlice
 
@@ -88,9 +89,10 @@ const { buffer, cpositions, dpositions } = await unzipChunkSlice(
 - `buffer` runs from `minv` up to and including the byte at `maxv`.
 - `cpositions` has the file offset of each block, then the end of the last
   block.
-- `dpositions` has the decompressed offset of each block, then the end of the
-  last block. The first is `minv.dataPosition`, so block `i` starts at
-  `dpositions[i] - minv.dataPosition` in `buffer`.
+- `dpositions` has decompressed offsets counted from the start of the first
+  block: where `buffer` starts (`minv.dataPosition`), then the start of each
+  later block, then the end of the last block. Subtract `minv.dataPosition` from
+  an entry to get a position in `buffer`.
 
 The two arrays convert a position in `buffer` to a virtual offset, which gives a
 feature the same ID whichever chunk it was read from.
