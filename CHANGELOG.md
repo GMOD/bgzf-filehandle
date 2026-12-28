@@ -1,3 +1,9 @@
+## [6.8.7](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.6...v6.8.7) (2026-12-28)
+
+### Bug Fixes
+
+- The positions of a chunk that runs past the last block end with that block ([ec06f7c](https://github.com/GMOD/bgzf-filehandle/commit/ec06f7c52335e635ccc25acd408710a225b8524a))
+
 ## [6.8.6](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.5...v6.8.6) (2026-12-26)
 
 ### Bug Fixes
