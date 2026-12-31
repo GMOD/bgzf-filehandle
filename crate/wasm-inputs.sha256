@@ -1,3 +1,3 @@
-6b663bf0f7a72bc9fe6b0ae3b23c65a384825d92683e43e4ddda4af92f97f654  crate/ scripts/inline-worker.sh
-354a0ac0bb975b29c55cdf3c8f6824e868e68ef37ca9d1d3caa8039a86bee35e  src/wasm/bgzf-wasm-inlined.js
-e873b74dc9411bb92154a7a32ba77acf18abbb4fa8e24649f3837d89a4550416  src/wasm/bgzf-worker-source.ts
+a73a84ababc51b003f1720c4fab6755c04710800643eed5dda9d022746f1ae08  crate/ scripts/inline-worker.sh
+336d362ea7c21ab2c18ab3fc1ce0255ed9b207854df484320161aa0fd78ddb88  src/wasm/bgzf-wasm-inlined.js
+105c46864401f9533c1bfdd053445a5ae557d8e679f4ff9e5d19a1c310235d78  src/wasm/bgzf-worker-source.ts

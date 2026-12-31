@@ -31,7 +31,7 @@ wasm-bindgen --target bundler --out-dir pkg target/wasm32-unknown-unknown/releas
 # above regenerates pkg/ and an edit there is lost on the next build.
 # Idempotent, and fails loudly if the upstream shape changes.
 glue=pkg/bgzf_wasm_bg.js
-decode='return cachedTextDecoder.decode(getUint8ArrayMemory0().subarray(ptr, ptr + len));'
+decode='return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));'
 if grep -qF "$decode" "$glue"; then
   perl -pi -e 's/\Qsubarray(ptr, ptr + len)\E\);$/subarray(ptr, ptr + len).slice());/' "$glue"
   grep -qF '.slice());' "$glue" || { echo "string-decode patch did not apply to $glue" >&2; exit 1; }

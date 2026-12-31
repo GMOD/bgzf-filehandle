@@ -18,6 +18,9 @@ export async function init() {
       })
       wasm = instance.exports
       bg.__wbg_set_wasm(wasm)
+      // __wbindgen_start fills the table wasm-bindgen keeps JS values in. Its own
+      // entry module calls it, but that one expects a bundler-instantiated wasm.
+      wasm.__wbindgen_start()
       return wasm
     })().catch(error => {
       initPromise = null
