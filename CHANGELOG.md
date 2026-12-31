@@ -1,3 +1,9 @@
+## [6.9.0](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.8...v6.9.0) (2026-12-31)
+
+### Chores
+
+- Libdeflate 1.25.2 -> 1.27.1, wasm-bindgen 0.2.126 -> 0.2.132 ([c4be985](https://github.com/GMOD/bgzf-filehandle/commit/c4be985a25399498bed8ce23e23849678b51bd8f))
+
 ## [6.8.8](https://github.com/GMOD/bgzf-filehandle/compare/v6.8.7...v6.8.8) (2026-12-28)
 
 ### Bug Fixes
